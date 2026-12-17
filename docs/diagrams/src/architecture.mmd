@@ -1,0 +1,43 @@
+flowchart TB
+  subgraph RN["React Native (TypeScript)"]
+    UI["Screens: ModeSelect, Host, Client, IncomingCall, Call"]
+    ST["State: reducer + P2PCallProvider"]
+    HUB["Event hub (one native subscription per event)"]
+    PERM["Permissions (PermissionsAndroid)"]
+    UI --> ST --> HUB
+    UI --> PERM
+  end
+  subgraph BR["Bridge (Kotlin)"]
+    MOD["P2PCallModule (methods + events)"]
+    VIEW["P2PVideoViewManager / P2PVideoView"]
+  end
+  subgraph CORE["Core logic (pure Kotlin, JVM-testable)"]
+    HC["HostCoordinator"]
+    CC["ClientCoordinator"]
+    LEG["CallLeg: ringing, offer/answer/ICE, recovery, clean-up"]
+    SCH["Scheduler: one serial thread for all state changes"]
+    HC --> LEG
+    CC --> LEG
+  end
+  subgraph PLAT["Android platform layer"]
+    WS["WsHostTransport / WsClientTransport (Java-WebSocket)"]
+    NSD["NsdDiscovery (NsdManager + multicast lock)"]
+    RTC["WebRtcEngine (PeerConnection, Camera2 capturer, audio device)"]
+    AUD["CallAudioManager (mode, focus, speaker)"]
+    SVC["CallForegroundService"]
+    NET["NetworkMonitor"]
+    SINK["VideoSinks / SurfaceViewRenderer"]
+  end
+  HUB <-->|"methods + events"| MOD
+  UI --- VIEW
+  MOD --> HC
+  MOD --> CC
+  MOD --> NSD
+  MOD --> AUD
+  MOD --> SVC
+  MOD --> NET
+  HC --> WS
+  CC --> WS
+  LEG --> RTC
+  RTC --> SINK
+  VIEW --> SINK

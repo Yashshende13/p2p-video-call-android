@@ -1,0 +1,145 @@
+// Copied from docs/NATIVE_API.md (the contract with the Kotlin module). Keep in sync.
+export type ErrorCode =
+  | 'PERMISSION_DENIED' | 'NOT_CONNECTED' | 'WRONG_ROOM' | 'ROOM_FULL' | 'HOST_UNREACHABLE'
+  | 'TIMEOUT' | 'ALREADY_RUNNING' | 'PORT_IN_USE' | 'NO_CALL' | 'BUSY' | 'BAD_STATE' | 'INTERNAL';
+
+export interface LocalAddress { ip: string; iface: string }          // e.g. {ip:'192.168.43.1', iface:'wlan1'}
+export interface ServerInfo { roomId: string; port: number; hostName: string; addresses: LocalAddress[] }
+
+export type Role = 'none' | 'host' | 'client';
+export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'failed';
+export type CallState =
+  | 'idle' | 'outgoing_ringing' | 'incoming_ringing' | 'connecting' | 'active' | 'reconnecting' | 'ended';
+export type CallEndReason =
+  | 'LOCAL_HANGUP' | 'REMOTE_HANGUP' | 'REJECTED' | 'NETWORK_LOST' | 'PEER_LEFT' | 'HOST_STOPPED'
+  | 'PERMISSION_DENIED' | 'ERROR';
+export type Facing = 'front' | 'back';
+
+export interface NativeState {
+  role: Role; connection: ConnectionState; call: CallState; callId: string | null;
+  roomId: string | null; server: ServerInfo | null; peerName: string | null;
+  mic: boolean; camera: boolean; facing: Facing; speaker: boolean; cameraAvailable: boolean;
+}
+
+export interface Permissions { camera: boolean; microphone: boolean; notifications: boolean }
+
+export interface DebugStats {
+  peerConnections: number; videoCapturers: number; videoSources: number; audioSources: number;
+  localVideoTracks: number; localAudioTracks: number; remoteVideoTracks: number;
+  renderers: number; nativeEventListeners: number; socketOpen: boolean; serverRunning: boolean;
+  foregroundService: boolean; audioFocusHeld: boolean; audioMode: string;
+  nsdRegistered: boolean; nsdDiscovering: boolean; multicastLock: boolean; networkCallback: boolean;
+}
+
+export interface P2PCallModule {
+  // Module 1: Host and Client connection
+  startLocalServer(options?: { port?: number; hostName?: string }): Promise<ServerInfo>; // rejects PORT_IN_USE, ALREADY_RUNNING
+  stopLocalServer(): Promise<void>;
+  getLocalAddresses(): Promise<LocalAddress[]>;
+  startDiscovery(): Promise<void>;                       // emits onHostFound / onHostLost
+  stopDiscovery(): Promise<void>;
+  connectToHost(ip: string, port: number, roomId: string, clientName?: string): Promise<void>;
+     // resolves after the Host accepted the join; rejects WRONG_ROOM | ROOM_FULL | HOST_UNREACHABLE | TIMEOUT
+  disconnect(): Promise<void>;                           // Client leaves the room (no reconnect)
+  // Module 2: Video calling
+  startVideoCall(): Promise<{ callId: string }>;         // Client only. rejects PERMISSION_DENIED (mic), NOT_CONNECTED, BUSY
+  acceptCall(): Promise<void>;                           // Host only. rejects PERMISSION_DENIED (mic), NO_CALL
+  rejectCall(reason?: string): Promise<void>;            // Host only
+  endCall(): Promise<void>;                              // either side
+  switchCamera(): Promise<{ facing: Facing }>;
+  toggleMicrophone(): Promise<{ enabled: boolean }>;
+  toggleCamera(): Promise<{ enabled: boolean }>;         // rejects BAD_STATE when no camera permission
+  setSpeakerphone(on: boolean): Promise<boolean>;
+  // Support
+  hasPermissions(): Promise<Permissions>;                // native check only. JS requests with PermissionsAndroid
+  getState(): Promise<NativeState>;
+  getDebugStats(): Promise<DebugStats>;
+  // Required by NativeEventEmitter
+  addListener(eventName: string): void;
+  removeListeners(count: number): void;
+}
+
+// ---- Event payloads (the Events table in docs/NATIVE_API.md) ----
+
+export interface ServerStateEvent {
+  running: boolean;
+  server: ServerInfo | null;
+  error?: string;
+}
+export interface AddressesChangedEvent {
+  addresses: LocalAddress[];
+}
+export interface HostFoundEvent {
+  name: string;
+  host: string;
+  port: number;
+  roomId: string;
+}
+export interface HostLostEvent {
+  name: string;
+  roomId: string;
+}
+export interface ConnectionStateEvent {
+  state: ConnectionState;
+  detail?: string;
+  attempt?: number;
+  maxAttempts?: number;
+  nextRetryMs?: number;
+}
+export interface PeerStateEvent {
+  connected: boolean;
+  name: string | null;
+  resumed?: boolean;
+}
+export interface IncomingCallEvent {
+  callId: string;
+  from: string;
+}
+export interface CallStateEvent {
+  state: CallState;
+  callId: string | null;
+  reason?: CallEndReason;
+  detail?: string;
+}
+export interface LocalMedia {
+  mic: boolean;
+  camera: boolean;
+  facing: Facing;
+}
+export interface RemoteMedia {
+  mic: boolean;
+  camera: boolean;
+  backgrounded: boolean;
+}
+export interface MediaStateEvent {
+  local: LocalMedia;
+  remote: RemoteMedia;
+}
+export interface AudioInterruptionEvent {
+  state: 'began' | 'ended';
+  reason: string;
+}
+export interface NetworkStateEvent {
+  online: boolean;
+}
+export interface NativeErrorEvent {
+  code: ErrorCode;
+  message: string;
+}
+
+export interface P2PEventMap {
+  onServerState: ServerStateEvent;
+  onAddressesChanged: AddressesChangedEvent;
+  onHostFound: HostFoundEvent;
+  onHostLost: HostLostEvent;
+  onConnectionState: ConnectionStateEvent;
+  onPeerState: PeerStateEvent;
+  onIncomingCall: IncomingCallEvent;
+  onCallState: CallStateEvent;
+  onMediaState: MediaStateEvent;
+  onAudioInterruption: AudioInterruptionEvent;
+  onNetworkState: NetworkStateEvent;
+  onError: NativeErrorEvent;
+}
+
+export type P2PEventName = keyof P2PEventMap;

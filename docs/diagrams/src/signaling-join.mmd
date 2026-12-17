@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant C as Client phone
+    participant H as Host phone (WebSocket server)
+    H->>H: startLocalServer(): bind port, make room ID, register NSD "_p2pcall._tcp"
+    C->>C: discover (NSD) or type IP, port, room ID
+    C->>H: WebSocket connect
+    C->>H: join {roomId, clientId, name, version}
+    alt room and version are right, room is free
+        H-->>C: joined {resumed:false, activeCallId:null}
+    else wrong room / second client / old app
+        H-->>C: join-rejected {WRONG_ROOM | ROOM_FULL | BAD_VERSION}
+        H--xC: close
+    end

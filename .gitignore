@@ -1,0 +1,23 @@
+# JavaScript
+node_modules/
+app/node_modules/
+npm-debug.log*
+.DS_Store
+
+# Android build output
+app/android/.gradle/
+app/android/build/
+app/android/app/build/
+app/android/app/.cxx/
+app/android/local.properties
+*.iml
+.idea/
+
+# Test tooling
+tools/interop-peer/venv/
+tools/interop-peer/__pycache__/
+tools/interop-peer/*.log
+tools/interop-peer/peer-result.json
+
+# The release APK is shared as a file (and may be too big for some git hosts); the debug APK is not needed
+dist/p2p-call-debug.apk

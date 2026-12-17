@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant C as Client
+    participant H as Host
+    Note over C,H: a call is running
+    C--xH: socket drops (Wi-Fi lost, no close frame, code 1006)
+    Note over H: peer state: away. Grace timer 30 s. The call is kept
+    Note over C: state: reconnecting. Back-off 1, 2, 4, 8, 10 s ... for up to 60 s
+    C->>H: WebSocket connect + join {same clientId}
+    H-->>C: joined {resumed:true, activeCallId}
+    alt media path is also broken
+        Note over C: ICE disconnected/failed: wait 5 s, then restart
+        C->>H: offer {restart:true}
+        H-->>C: answer
+        Note over C,H: ICE reconnects. The call goes on
+    else media path never broke
+        Note over C,H: nothing more to do. The call goes on
+    end
+    Note over H: no rejoin within 30 s: call ends with PEER_LEFT. Client budget over: call ends with NETWORK_LOST

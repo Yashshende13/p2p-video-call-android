@@ -1,0 +1,23 @@
+sequenceDiagram
+    participant C as Client
+    participant H as Host
+    C->>H: call-request {callId}
+    Note over H: incoming call screen (rings up to 45 s)
+    alt Host accepts
+        H-->>C: call-accepted
+        Note over C: create PeerConnection, camera + mic tracks
+        Note over H: create PeerConnection, camera + mic tracks
+        C->>H: offer {sdp}
+        H-->>C: answer {sdp}
+        C-->>H: ice {candidate} (trickle)
+        H-->>C: ice {candidate} (trickle)
+        Note over C,H: ICE connects with local candidates only. Audio and video now flow directly phone to phone (WebRTC)
+        C->>H: media-state {mic, camera, backgrounded}
+        H->>C: media-state {mic, camera, backgrounded}
+        C->>H: call-end {LOCAL_HANGUP}
+        Note over C,H: both release camera, microphone, tracks, PeerConnection
+    else Host rejects
+        H-->>C: call-rejected {REJECTED}
+    else nobody answers
+        Note over C: ring timeout: call-end {NO_ANSWER}
+    end
